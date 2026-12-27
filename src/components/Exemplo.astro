@@ -1,0 +1,11 @@
+---
+// Uma resposta real da ferramenta, desenhada na página (para as que não têm cartão no Claude).
+interface Props { pergunta: string; data: string; titulo: string; linhas: { r: string; v: string }[]; pe: string }
+const { pergunta, data, titulo, linhas, pe } = Astro.props;
+---
+<div class="vitrine">
+  <div class="vitrine-top"><span>{pergunta}</span><span>{data}</span></div>
+  <div style="height:14px"></div>
+  <div class="exemplo-corpo"><h2>{titulo}</h2><dl>{linhas.map((l) => <div><dt>{l.r}</dt><dd>{l.v}</dd></div>)}</dl></div>
+  <div class="vitrine-pe"><span class="small-dot"></span> {pe}</div>
+</div>

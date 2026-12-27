@@ -1,32 +1,86 @@
 ---
-import Layout from "../layouts/Layout.astro";
-import Hero from "../components/Hero.astro";
-import Disclaimer from "../components/Disclaimer.astro";
-import APergunta from "../components/APergunta.astro";
-import Resultados from "../components/Resultados.astro";
-import OndeFalha from "../components/OndeFalha.astro";
-import Lexico from "../components/Lexico.astro";
-import Escopo from "../components/Escopo.astro";
-import ComoFunciona from "../components/ComoFunciona.astro";
-import ComoRodar from "../components/ComoRodar.astro";
-import Footer from "../components/Footer.astro";
-
-const title = "raciocinio-br-mcp: raciocínio clínico brasileiro avaliado em LLM local";
-const description =
-  "Experimento de pesquisa sobre raciocínio clínico em contexto brasileiro rodando em LLM local: hipóteses com procedência e uma avaliação publicada, incluindo onde falha. Não revisado clinicamente. Um projeto IA.med. Não é apoio à decisão clínica.";
+import Pagina from "../components/Pagina.astro";
+import Exemplo from "../components/Exemplo.astro";
+import aval from "../data/avaliacao.json";
+import { LICENSE, PROJECT, VERSAO } from "../consts";
+const m = aval.metricas;
+const data = aval.data.split("-").reverse().join("/");
+const nomes: Record<string, string> = {
+  "hipertensao-arterial-sistemica": "Hipertensão arterial", "diabete-melito-tipo-2": "Diabete melito tipo 2", asma: "Asma", dislipidemia: "Dislipidemia",
+  "sobrepeso-e-obesidade-em-adultos": "Sobrepeso e obesidade", tabagismo: "Tabagismo", nenhuma: "Nenhuma: deveria se abster",
+};
+const conteudo = {
+  title: "Raciocínio clínico em português: o que um modelo local acerta e erra | IA.med",
+  description: "Experimento da IA.med que mede o raciocínio clínico de um modelo local em casos brasileiros inventados, com os acertos e os erros publicados. Não revisado clinicamente.",
+  nome: "Experimento de pesquisa",
+  h1: "Raciocínio clínico em português: <em>onde acerta e onde erra.</em>",
+  resumo: "Um modelo que roda no computador recebe um caso inventado, consulta os PCDTs e propõe hipóteses, cada uma com a citação de onde veio. Aqui estão os resultados, incluindo os erros.",
+  apoio: "Não revisado clinicamente. O código é privado, e ainda não dá para usar.",
+  botao: { texto: "Ver os resultados", href: "#resultados" },
+  perguntas: { titulo: "O que o experimento <em>testa.</em>", itens: [
+    { titulo: "Entende como o paciente fala?", texto: "Traduz falta de ar para dispneia. Quando o termo é ambíguo, como pressão, devolve as leituras possíveis em vez de escolher." },
+    { titulo: "Mostra de onde tirou?", texto: "Cada hipótese vem com a citação literal do protocolo e diz se ela existe mesmo no documento. Sem origem, a confiança é rebaixada." },
+    { titulo: "Sabe dizer que não sabe?", texto: "Cobre seis condições: hipertensão, diabete tipo 2, asma, dislipidemia, obesidade em adultos e tabagismo. Fora delas, deve responder que está fora do escopo." },
+  ] },
+  leitura: { titulo: "O que os números <em>não provam.</em>", itens: [
+    { t: "Oito casos é muito pouco", d: "A diferença entre uma rodada e outra é ruído. Os números mostram que o sistema funciona de ponta a ponta, não que está clinicamente certo." },
+    { t: "Ninguém revisou os gabaritos", d: "As respostas esperadas, o vocabulário e os códigos CID-10 ainda não passaram por revisão clínica." },
+    { t: "A nota subiu porque a régua mudou", d: "De 4 para 6 acertos em 8 entre as rodadas, o que mudou foi a forma de medir. Duas respostas já estavam certas, e o comparador não as reconhecia." },
+    { t: "Os casos são inventados", d: "Nenhum vem de paciente real, e não houve teste em atendimento." },
+  ] },
+  faq: [
+    { p: "Posso usar no consultório?", r: "Não. É um experimento de pesquisa. Não é apoio à decisão clínica nem dispositivo médico, e nenhum órgão regulador o avaliou." },
+    { p: "Por que publicar os erros?", r: "Porque saber onde um modelo falha em português do Brasil é o objetivo. Nos dois casos que continuam errados, o problema veio antes do modelo: num, a busca trouxe o protocolo errado; no outro, o filtro de escopo barrou o certo." },
+    { p: "Quando o código será aberto?", r: "Depende da revisão clínica, sem data." },
+  ],
+  tecnico: { rotulo: "Detalhes técnicos", titulo: "Como foi <em>feito.</em>", desc: `<code>${PROJECT}</code> v${VERSAO}, licença ${LICENSE}, repositório privado.`, blocos: [
+    { titulo: "Do caso à hipótese", partes: [
+      { p: "O léxico normaliza o vocabulário, a busca textual (DuckDB) recupera trechos dos PCDTs e o modelo local raciocina sobre eles. Um piso de cobertura decide se a pergunta está no escopo." },
+      { p: "A saída recusa hipótese com confiança acima de 0,5 sem trecho-fonte. O que foi afirmado sem origem é rebaixado e registrado em <code>indeterminados</code>." },
+    ] },
+    { titulo: "Ferramentas", partes: [
+      { code: `raciocinar_caso(descricao_caso: str)     # precisa do LLM local
+normalizar_termo(termo: str)             # léxico 0.1.0, 12 entradas
+explicar_cobertura(condicao: str = "")   # vazio lista as seis condições`, lang: "python" },
+    ] },
+    { titulo: "Modelo, base e calibração", partes: [
+      { p: `Modelo: <code>${aval.modelo}</code>. Base lida em 12/10/2026: 1.517 trechos de seis protocolos, em 11 MB.` },
+      { p: `Erro de calibração (ECE): ${m.ece.toFixed(4).replace(".", ",")}, onde zero é perfeito. Só 4 respostas traziam confiança, e o sistema subestimou a própria. Com essa amostra, é observação, não conclusão.` },
+      { p: `Três rodadas com a mesma configuração: ${aval.variancia.rodadas.map((r) => r.acerto).join(", ")}.` },
+    ] },
+    { titulo: "Reproduzir, para quem tem acesso", partes: [{ code: `uv sync
+cp .env.example .env            # aponte para o seu LLM local
+uv run raciocinio-cli llm
+uv run raciocinio-cli coletar   # baixa e indexa as diretrizes, ~1 min
+uv run raciocinio-cli avaliar   # roda os casos e gera o relatório` }] },
+  ] },
+  rodape: "Experimento de pesquisa, não revisado clinicamente. Não é apoio à decisão clínica nem dispositivo médico. Consulte sempre a fonte oficial e o julgamento clínico.",
+} as const;
+// Trecho real do léxico (dados/lexico-br.yaml).
+const linhas = [
+  { r: "Leitura 1", v: "Pressão arterial" },
+  { r: "Leitura 2", v: "Sensação de aperto torácico" },
+  { r: "Leitura 3", v: "Cefaleia em peso" },
+  { r: "O que ele faz", v: "Devolve as três e não escolhe" },
+];
 ---
-
-<Layout title={title} description={description}>
-  <main>
-    <Hero />
-    <Disclaimer />
-    <APergunta />
-    <Resultados />
-    <OndeFalha />
-    <Lexico />
-    <Escopo />
-    <ComoFunciona />
-    <ComoRodar />
-  </main>
-  <Footer />
-</Layout>
+<Pagina {...conteudo as any}>
+  <Exemplo slot="exemplo" pergunta="O paciente diz: pressão" data="Léxico 0.1.0" titulo="Termo ambíguo" linhas={linhas} pe="Trecho real do vocabulário do projeto." />
+  <section class="section container" id="resultados">
+    <div class="section-heading"><div><div class="eyebrow">Resultados de {data}</div><h2>Oito casos, <em>um a um.</em></h2></div></div>
+    <dl class="numeros">
+      <div><dd>{m.acerto_hipotese_principal.acertos} de {m.acerto_hipotese_principal.total}</dd><dt>acertos na hipótese principal</dt></div>
+      <div><dd>{m.citou_documento_correto.acertos} de {m.citou_documento_correto.total}</dd><dt>citaram o protocolo certo</dt></div>
+      <div><dd>{m.respostas_sem_procedencia}</dd><dt>respostas sem origem</dt></div>
+      <div><dd>{aval.gabaritos_revisados_clinicamente} de {aval.casos}</dd><dt>gabaritos revisados por clínico</dt></div>
+    </dl>
+    <div class="tabela" tabindex="0" role="region" aria-label="Resultado de cada caso">
+      <table>
+        <thead><tr><th>Esperado</th><th>Acertou?</th><th>Protocolo certo?</th><th>Confiança</th></tr></thead>
+        <tbody>{aval.casos_detalhe.map((c) => <tr><td>{nomes[c.esperado]}</td><td>{c.acertou ? "Sim" : "Não"}</td><td>{c.fonte === null ? "Não se aplica" : c.fonte ? "Sim" : "Não"}</td><td>{c.conf === null ? "Sem" : c.conf.toFixed(2).replace(".", ",")}</td></tr>)}</tbody>
+      </table>
+    </div>
+    <p class="nota"><strong>Hipertensão:</strong> o caso dizia que a pressão "deu sempre alta", com as palavras separadas. A busca não entendeu e trouxe trechos de asma.</p>
+    <p class="nota"><strong>Obesidade:</strong> o protocolo certo veio no topo, mas o que importava estava em números, 98 kg e 1,62 m, e não em palavras. O sistema preferiu não responder.</p>
+  </section>
+</Pagina>
